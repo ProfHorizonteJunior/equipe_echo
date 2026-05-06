@@ -1,15 +1,22 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
 
 export function DataClima() {
-  // 1. Removi a função interna ClimaComponent. 
-  // Agora os hooks pertencem diretamente ao DataClima.
   const [busca, setBusca] = useState('');
   const [cidade, setCidade] = useState('Sao Paulo');
   const [dadosClima, setDadosClima] = useState(null);
   const [erro, setErro] = useState(null);
+  
+  const [historico, setHistorico] = useState([]);
 
   const API_KEY = '59b2abb7e7a47264960b274d2e584aea';
+
+  useEffect(() => {
+    const salvo = localStorage.getItem('historicoCidades');
+    if (salvo) {
+      setHistorico(JSON.parse(salvo));
+    }
+  }, []);
 
   useEffect(() => {
     const buscarClima = async () => {
@@ -25,6 +32,19 @@ export function DataClima() {
 
         const data = await response.json();
         setDadosClima(data);
+
+        const nomeCidadeApi = data.name; 
+        
+        setHistorico((historicoAtual) => {
+          const listaSemDuplicada = historicoAtual.filter(c => c.toLowerCase() !== nomeCidadeApi.toLowerCase());
+          const novaLista = [nomeCidadeApi, ...listaSemDuplicada].slice(0, 5);
+          
+          
+          localStorage.setItem('historicoCidades', JSON.stringify(novaLista));
+          
+          return novaLista;
+        });
+
       } catch (err) {
         setErro(err.message);
         setDadosClima(null);
@@ -38,10 +58,17 @@ export function DataClima() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    setCidade(busca);
+    if (busca.trim() !== '') {
+      setCidade(busca);
+    }
   };
 
-  // 2. Este return agora pertence à função exportada DataClima
+
+  const cliqueNoAtalho = (cidadeAtalho) => {
+    setBusca(cidadeAtalho); 
+    setCidade(cidadeAtalho);
+  };
+
   return (
     <div>
       <form onSubmit={handleSubmit}>
@@ -53,6 +80,24 @@ export function DataClima() {
         />
         <button type="submit">Buscar</button>
       </form>
+
+      
+      {historico.length > 0 && (
+        <div style={{ marginTop: '15px', marginBottom: '20px' }}>
+          <p style={{ margin: '0 0 5px 0', fontSize: '14px', color: '#555' }}>Buscas recentes:</p>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            {historico.map((c, index) => (
+              <button 
+                key={index} 
+                onClick={() => cliqueNoAtalho(c)}
+                style={{ cursor: 'pointer', padding: '5px 10px', borderRadius: '5px', border: '1px solid #ccc' }}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {erro && <p style={{ color: 'red' }}>{erro}</p>}
 
